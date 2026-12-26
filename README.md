@@ -90,5 +90,3 @@ O wrapper captura o console e preserva o código de saída do Robot. O scanner t
 | [Catálogo de cobertura](docs/cobertura.md) | Os 68 CTs, critérios, tags e divergências |
 | [Segurança](docs/seguranca.md) | Configuração, fronteira de proteção, testes, gate e limitações |
 | [Histórico de execuções](docs/execucoes.md) | Datas, escopo e rastreabilidade dos resultados |
-
-JSON Schema, OpenAPI e revisão da política de retries ficam para etapas futuras; não fazem parte da cobertura implementada.
