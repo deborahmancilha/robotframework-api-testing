@@ -39,7 +39,7 @@ que possuo reservas próprias para consultar
     Criar reserva para consulta    ${BOOKING_LASTNAME}    Outro${suffix}
 
 Obter token para limpeza de reservas
-    ${credentials}=    Create Dictionary    username=${AUTH_USERNAME}    password=${AUTH_PASSWORD}
+    ${credentials}=    Create Dictionary    username=${AUTH_USERNAME}    password=${AUTH_PASSWORD.value}
     ${response}=    Enviar requisição de token    ${credentials}
     Validar status da resposta    ${response}    200
     ${body}=    Set Variable    ${response.json()}
@@ -161,8 +161,8 @@ eu atualizar a reserva sem autenticação
     Enviar atualização completa da reserva
 
 eu atualizar a reserva com um token inválido
-    ${invalid_token}=    Gerar identificador de dados
-    Enviar atualização completa da reserva    invalido${invalid_token}
+    ${protected}=    Gerar token inválido
+    Enviar atualização completa da reserva    ${protected}
 
 Enviar atualização completa da reserva
     [Arguments]    ${token}=${None}    ${basic_auth}=${None}
@@ -203,8 +203,8 @@ eu atualizar parcialmente a reserva sem autenticação
     Enviar atualização parcial da reserva
 
 eu atualizar parcialmente a reserva com um token inválido
-    ${invalid_token}=    Gerar identificador de dados
-    Enviar atualização parcial da reserva    invalido${invalid_token}
+    ${protected}=    Gerar token inválido
+    Enviar atualização parcial da reserva    ${protected}
 
 Enviar atualização parcial da reserva
     [Arguments]    ${token}=${None}    ${basic_auth}=${None}
@@ -222,8 +222,8 @@ eu excluir a reserva sem autenticação
     Enviar exclusão da reserva
 
 eu excluir a reserva com um token inválido
-    ${invalid_token}=    Gerar identificador de dados
-    Enviar exclusão da reserva    invalido${invalid_token}
+    ${protected}=    Gerar token inválido
+    Enviar exclusão da reserva    ${protected}
 
 Enviar exclusão da reserva
     [Arguments]    ${token}=${None}    ${basic_auth}=${None}
@@ -334,7 +334,7 @@ dados para atualizar somente a data de entrada da reserva
     Preparar dados da atualização parcial    ${changes}
 
 eu atualizar a reserva com Basic Auth válida
-    ${credentials}=    Create List    ${AUTH_USERNAME}    ${AUTH_PASSWORD}
+    ${credentials}=    Create List    ${AUTH_USERNAME}    ${AUTH_PASSWORD.value}
     Enviar atualização completa da reserva    basic_auth=${credentials}
 
 eu atualizar a reserva com Basic Auth inválida
@@ -342,7 +342,7 @@ eu atualizar a reserva com Basic Auth inválida
     Enviar atualização completa da reserva    basic_auth=${credentials}
 
 eu atualizar parcialmente a reserva com Basic Auth válida
-    ${credentials}=    Create List    ${AUTH_USERNAME}    ${AUTH_PASSWORD}
+    ${credentials}=    Create List    ${AUTH_USERNAME}    ${AUTH_PASSWORD.value}
     Enviar atualização parcial da reserva    basic_auth=${credentials}
 
 eu atualizar parcialmente a reserva com Basic Auth inválida
@@ -350,7 +350,7 @@ eu atualizar parcialmente a reserva com Basic Auth inválida
     Enviar atualização parcial da reserva    basic_auth=${credentials}
 
 eu excluir a reserva com Basic Auth válida
-    ${credentials}=    Create List    ${AUTH_USERNAME}    ${AUTH_PASSWORD}
+    ${credentials}=    Create List    ${AUTH_USERNAME}    ${AUTH_PASSWORD.value}
     Enviar exclusão da reserva    basic_auth=${credentials}
 
 eu excluir a reserva com Basic Auth inválida

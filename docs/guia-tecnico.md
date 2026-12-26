@@ -212,7 +212,7 @@ CT01 - API deve estar disponível
 
 ## Integração contínua
 
-O workflow `.github/workflows/api-tests.yml` é acionado em pushes, pull requests e execução manual. Ele possui dois jobs independentes, que podem executar em paralelo conforme a disponibilidade dos runners. Cada job configura Python 3.12, instala as dependências e publica seus relatórios com retenção de 14 dias, mesmo quando os testes falham.
+O workflow `.github/workflows/api-tests.yml` é acionado em pushes, pull requests e execução manual. Ele possui dois jobs independentes, que podem executar em paralelo conforme a disponibilidade dos runners. Cada job configura Python 3.12, instala as dependências e publica seus relatórios com retenção de 14 dias, mesmo quando os testes falham, desde que a verificação de segurança aprove os artefatos.
 
 | Job | Seleção | Pasta de resultados | Artefato |
 | --- | --- | --- | --- |
@@ -240,6 +240,155 @@ Uma execução pode ter Smoke aprovado e Suíte completa reprovada: as operaçõ
 A configuração com dois jobs foi validada no GitHub em 13/10/2026, na [execução do commit `ffce3bf`](https://github.com/deborahmancilha/robotframework-api-testing/actions/runs/38461637240). O job **Smoke foi aprovado**, com os oito cenários; o job **Suíte completa foi reprovado**, com 52 casos aprovados e as mesmas 16 falhas conhecidas. Ambos concluíram a publicação dos artefatos `robot-smoke-reports` e `robot-full-reports`. A validação confirma o funcionamento dos dois jobs e da publicação dos relatórios; as falhas da suíte completa permanecem registradas e reprovam o workflow.
 
 Na validação local dessa configuração, os oito smoke passaram na API real, sem falhas de limpeza. O dry run da suíte completa validou a estrutura dos 68 cenários sem chamar a API; esse resultado não substitui uma execução real nem altera as divergências documentadas.
+
+## Proteção de credenciais e artefatos
+
+A implementação segue a seção [Keep secrets out of the log](https://docs.robotframework.org/docs/api_testing/requests_and_responses#keep-secrets-out-of-the-log).
+Foram analisados `requirements.txt`, os recursos de autenticação, conexão e
+reservas, o workflow e os cinco casos de autenticação antes da alteração.
+As versões continuam fixadas: Robot Framework 7.5 e RequestsLibrary 0.9.7.
+
+### Configuração
+
+| Ambiente | Configuração |
+| --- | --- |
+| Local | Variáveis de processo `API_URL`, `API_USER`, `API_PASSWORD` |
+| GitHub Actions | Repository variable `API_URL`; Actions secrets `API_USER` e `API_PASSWORD` |
+| Demonstração | Sem configuração, URL e credenciais públicas documentadas do RESTful Booker |
+
+Os valores de demonstração de `.env.example` são dados públicos de teste, não
+credenciais reais. O projeto não carrega dotenv. Não versione `.env` preenchido,
+não forneça senhas por `--variable` e não grave valores em scripts ou no histórico
+do terminal. Em PowerShell, uma configuração interativa pode ser feita assim:
+
+```powershell
+$env:API_URL = 'https://seu-ambiente-de-teste.example'
+$env:API_USER = Read-Host 'Usuario da conta de teste'
+$senhaTeste = Read-Host 'Senha da conta de teste' -AsSecureString
+$env:API_PASSWORD = [System.Net.NetworkCredential]::new('', $senhaTeste).Password
+try {
+    .\.venv\Scripts\python.exe scripts/run_robot.py results/smoke --include smoke tests
+    .\.venv\Scripts\python.exe scripts/check_artifacts.py results/smoke
+} finally {
+    Remove-Item Env:API_PASSWORD
+    Remove-Variable senhaTeste
+}
+```
+
+Para usar outro ambiente no Actions, configure os três campos em Settings →
+Secrets and variables → Actions. Configure ambos os secrets juntos. Valores
+ausentes usam os defaults públicos; pull requests de forks normalmente não
+recebem secrets. Use somente contas e dados de teste com privilégios mínimos.
+
+### Fronteira de proteção
+
+`common.resource` importa `libraries/SafeRequests.py`, uma extensão da
+RequestsLibrary. Ela preserva seus keywords, as sessões, TLS, timeout e política
+de retries existentes. Não há alteração em JSON Schema ou retries nesta etapa.
+
+`AUTH_PASSWORD` usa `Secret` do Robot 7.5. A RequestsLibrary 0.9.7 não desembrulha
+esse tipo automaticamente: o payload de login e a lista de Basic Auth usam
+`.value`. Cookies contendo `Secret` são desembrulhados na fronteira Python.
+Isso foi verificado contra um servidor local que exige os valores reais no
+JSON, no cookie e no cabeçalho Basic. Apenas marcar a senha como `Secret` não
+protegeria o corpo HTTP nem os tokens posteriores.
+
+As exposições identificadas foram: argumentos e atribuições do Robot, payload
+de `/auth`, corpo retornado com token, validações de dicionários, preparação de
+cookies, lista de Basic Auth, cabeçalhos e corpos registrados pela RequestsLibrary,
+mensagens de exceção e mensagens agregadas de falha nos relatórios e no console.
+
+Durante toda requisição HTTP, o nível é temporariamente `NONE` e restaurado em
+`finally`, inclusive em falhas de transporte. O corpo e os headers HTTP brutos
+são omitidos para todas as operações, incluindo as protegidas e a limpeza.
+Depois da restauração, fica uma evidência como:
+
+```text
+HTTP POST /auth -> 200; sensitive headers/body omitted
+HTTP PUT /booking/123 -> 200; sensitive headers/body omitted
+HTTP DELETE /booking/123 -> 403; sensitive headers/body omitted
+Authentication rejected: [REDACTED]
+```
+
+Um listener da biblioteca sanitiza mensagens, argumentos registrados e falhas
+antes de sua escrita pelo Robot. Registra em memória os valores configurados,
+as formas escapadas e o Basic em Base64; coleta tokens e campos sensíveis da
+resposta antes do retorno ao Robot. Valores rotulados em dicionários e mensagens
+também são protegidos. Não modifica os objetos de resposta utilizados nas
+assertions. Status, critérios funcionais e resultados de falha são preservados.
+
+### Verificação e publicação
+
+```powershell
+# Servidor local, credenciais fictícias, INFO e TRACE, sem API pública
+.\.venv\Scripts\python.exe -m unittest discover -s security_tests -v
+# Estrutura dos 68 casos
+.\.venv\Scripts\python.exe scripts/run_robot.py results/dryrun --dryrun tests
+# Oito smoke na API configurada
+.\.venv\Scripts\python.exe scripts/run_robot.py results/smoke --include smoke tests
+.\.venv\Scripts\python.exe scripts/check_artifacts.py results/smoke
+```
+
+Os testes offline verificam login positivo e negativo, PUT/PATCH/DELETE com token
+e Basic, corpo malformado, rejeições 403, cookie de resposta, restauração de nível
+após erro de transporte e falhas de assertion. Duas falhas deliberadas em cada
+execução interna precisam continuar como falhas. Verificam independentemente
+os valores fictícios, inclusive o Base64, no XML, HTML e console. Inserem vazamentos
+em cada superfície e em um bloco HTML comprimido para confirmar o bloqueio;
+evidência de segurança ausente também precisa reprovar.
+
+`scripts/run_robot.py` captura stdout/stderr em `console.txt` e preserva o código
+de saída do Robot. O listener grava `security-fingerprints.json` com comprimento,
+SHA-256 e checksum dos valores conhecidos, sem os valores em texto. O scanner
+exige XML, HTML, console e fingerprints; procura os valores por fingerprint,
+incluindo HTML desescapado e blocos zlib/Base64. Também verifica as credenciais
+do ambiente independentemente do registro da execução. Informa somente PASS/FAIL,
+sem imprimir correspondências. O checksum é apenas um filtro de desempenho;
+a decisão exige comparação do SHA-256 completo.
+
+Em ambos os jobs, a etapa de segurança usa `always()` e a publicação exige
+`steps.security.outcome == 'success'`. Uma falha funcional continua reprovando o
+job, mas relatórios seguros podem ser publicados. Uma falha de segurança ou
+evidência ausente reprova o job e impede o upload. São publicados somente XML,
+log, report e console, nunca o registro de fingerprints.
+
+### Limitações
+
+Esta proteção cobre o fluxo do projeto e a integração fixada nas versões acima.
+Não é um detector universal de segredos desconhecidos ou de todas as codificações.
+Não use `Log To Console`, `print`, debug de socket, bibliotecas externas ou outros
+listeners para imprimir segredos: essas saídas podem contornar o listener. O
+wrapper evita ecoar o console capturado no CI e o gate bloqueia valores já
+registrados, mas não desfaz uma divulgação externa já ocorrida.
+
+Os fingerprints são evidência local sensível: valores de baixa entropia podem
+ser adivinhados por comparação de hashes. Eles ficam em `results/`, ignorada,
+e não são publicados. Proteja também a máquina, o ambiente de processo e os
+relatórios locais. Atualizações do Robot ou RequestsLibrary exigem revalidar o
+listener e o método interno `_common_request`. O gate falha fechado se uma
+execução interrompida não gerar evidências completas. Relatórios de execuções
+anteriores não são sanitizados retroativamente.
+
+### Resultados desta alteração
+
+| Verificação local | Resultado efetivamente obtido |
+| --- | --- |
+| `unittest discover -s security_tests -v` | 1 teste de integração aprovado, com duas execuções Robot internas (INFO e TRACE); em cada uma, 4 aprovações e 2 falhas deliberadas preservadas |
+| Dry-run de `tests/` | 68 cenários, 68 aprovados, 0 falhas; sem chamadas HTTP |
+| Smoke na API pública | 8 cenários, 8 aprovados, 0 falhas, incluindo limpeza |
+| Gate de `results/security-smoke` | PASS, console e relatórios aprovados para publicação |
+| `git diff --check` | Sem erros de whitespace |
+
+Relatórios locais: `results/security-dryrun/` e `results/security-smoke/`.
+Os canários e relatórios internos do teste offline usam diretório temporário,
+removido ao final.
+
+Comparação com a referência de `ffce3bf`: os 8 smoke continuam aprovados. Os
+arquivos dos 68 cenários, tags, critérios e as 16 falhas históricas não foram
+modificados. A suíte completa real não foi reexecutada nesta etapa; portanto,
+52 aprovações e 16 falhas continuam sendo a referência anterior, não um resultado
+novo. Dry-run aprovado não valida os critérios funcionais desses casos. Não
+houve commit, push nem execução do workflow remoto nesta entrega.
 
 ## Referências
 

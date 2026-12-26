@@ -67,7 +67,27 @@ Abra `report.html` na pasta da execução para o resumo e `log.html` para invest
 
 ## CI e resultados
 
-O [workflow API tests](.github/workflows/api-tests.yml) executa em pushes, pull requests e acionamento manual. Os dois jobs são independentes e publicam seus relatórios com retenção de 14 dias, inclusive após falhas.
+### Credenciais e evidências seguras
+
+`API_URL`, `API_USER` e `API_PASSWORD` são lidas do ambiente. Sem configuração,
+o projeto usa o RESTful Booker e seus dados públicos de demonstração: são dados
+de teste, não segredos reais. O arquivo [.env.example](.env.example) documenta os
+nomes; arquivos `.env` preenchidos são ignorados e não são carregados automaticamente.
+
+No CI, configure a variável `API_URL` e os secrets `API_USER` e `API_PASSWORD`.
+O cliente HTTP protege autenticação, tokens, cookies e Basic Auth, preservando
+status HTTP e falhas. Cada upload depende de uma verificação dos relatórios e
+do console; dados sensíveis ou evidências ausentes bloqueiam a publicação.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s security_tests -v
+.\.venv\Scripts\python.exe scripts/run_robot.py results/smoke --include smoke tests
+.\.venv\Scripts\python.exe scripts/check_artifacts.py results/smoke
+```
+
+Consulte [configuração, decisões e limites da proteção](docs/guia-tecnico.md#proteção-de-credenciais-e-artefatos).
+
+O [workflow API tests](.github/workflows/api-tests.yml) executa em pushes, pull requests e acionamento manual. Os dois jobs são independentes e publicam seus relatórios com retenção de 14 dias, inclusive após falhas funcionais, desde que a verificação de segurança seja aprovada.
 
 **Última execução validada — 13/10/2026, commit `ffce3bf`:**
 

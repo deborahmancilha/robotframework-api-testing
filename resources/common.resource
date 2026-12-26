@@ -1,10 +1,10 @@
 *** Settings ***
 Documentation    Configuração compartilhada da conexão HTTP.
-Library    RequestsLibrary
+Library    ../libraries/SafeRequests.py
 Library    Collections
 
 *** Variables ***
-${BASE_URL}    https://restful-booker.herokuapp.com
+${BASE_URL}    %{API_URL=https://restful-booker.herokuapp.com}
 ${TIMEOUT}     30
 ${RESPONSE}    ${None}
 

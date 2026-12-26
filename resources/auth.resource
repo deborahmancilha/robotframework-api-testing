@@ -3,14 +3,14 @@ Documentation    Criação de token de autenticação na API Restful Booker.
 Resource         common.resource
 
 *** Variables ***
-${AUTH_USERNAME}    admin
-${AUTH_PASSWORD}    password123
+${AUTH_USERNAME}    %{API_USER=admin}
+${AUTH_PASSWORD: Secret}    %{API_PASSWORD=password123}
 ${AUTH_PAYLOAD}     ${None}
 
 *** Keywords ***
 que possuo credenciais válidas para a API Restful Booker
     que possuo acesso à API Restful Booker
-    ${payload}=    Create Dictionary    username=${AUTH_USERNAME}    password=${AUTH_PASSWORD}
+    ${payload}=    Create Dictionary    username=${AUTH_USERNAME}    password=${AUTH_PASSWORD.value}
     VAR    ${AUTH_PAYLOAD}    ${payload}    scope=TEST
 
 eu enviar uma requisição para o endpoint de criação de token
