@@ -5,127 +5,90 @@
 ![RequestsLibrary](https://img.shields.io/badge/RequestsLibrary-0.9.7-005571)
 [![API tests](https://github.com/deborahmancilha/robotframework-api-testing/actions/workflows/api-tests.yml/badge.svg?branch=main)](https://github.com/deborahmancilha/robotframework-api-testing/actions/workflows/api-tests.yml)
 
-Projeto pessoal de automação de testes da API RESTful Booker, desenvolvido com Robot Framework, RequestsLibrary e Python. Implementa cenários BDD para as oito operações da API, com execução automatizada no GitHub Actions e relatórios de teste.
+## Objetivo e autoria
 
-- **Site base:** [RESTful Booker](https://restful-booker.herokuapp.com/)
-- **API Docs:** [Documentação dos endpoints](https://restful-booker.herokuapp.com/apidoc/index.html)
+Projeto pessoal de **Deborah Mancilha**, voltado a demonstrar competências de QA/SDET na automação da [API RESTful Booker](https://restful-booker.herokuapp.com/): desenho de cenários, assertions, gestão de dados, análise de divergências e evidências seguras.
 
-> **Etapa atual:** oito operações implementadas, 68 casos de teste e CI validada com jobs independentes de Smoke e Suíte completa.
+**Stack:** Python 3.12, Robot Framework 7.5, RequestsLibrary 0.9.7 e GitHub Actions. Versões fixadas em [requirements.txt](requirements.txt).
 
-## Habilidades demonstradas
+| Cenários de API | Operações | Smoke |
+| :---: | :---: | :---: |
+| **68** | **8** | **8** |
 
-- Testes funcionais de API: CRUD, status HTTP, estrutura JSON e persistência.
-- Autenticação por cookie de token e Basic Auth, com cenários positivos e negativos.
-- BDD em português e recursos separados para dados, requisições e validações.
-- Dados próprios, nomes únicos e limpeza automatizada das reservas.
-- Testes de caracterização, análise de divergências e relatórios preservados na CI.
+## Destaques técnicos
 
-## Cobertura implementada
+- **BDD em português:** cenários legíveis e recursos separados para dados, HTTP e validações.
+- **Assertions funcionais:** status, campos e tipos JSON, persistência e preservação dos campos omitidos no PATCH.
+- **Isolamento:** reservas próprias com nomes únicos e limpeza no teardown, inclusive após falhas.
+- **Análise crítica:** testes funcionais negativos e caracterização separados; divergências continuam reprovando a suíte.
+- **CI:** jobs independentes de smoke e suíte completa, com publicação condicionada ao gate de segurança.
+- **Credenciais e logs:** ambiente configurável, `Secret`, fronteira HTTP protegida e testes offline de vazamento.
 
-**68 casos de teste**, incluindo oito smoke, um por operação. As suítes ficam diretamente em `tests/` e os casos preparam seus próprios dados.
+## Cobertura por operação
 
-| Operação | Casos |
-| --- | ---: |
-| HealthCheck | 1 |
-| CreateToken | 5 |
-| GetBookingIds | 9 |
-| GetBooking | 2 |
-| CreateBooking | 27 |
-| UpdateBooking | 8 |
-| PartialUpdateBooking | 10 |
-| DeleteBooking | 6 |
+| Operação | Casos | Smoke |
+| --- | ---: | --- |
+| HealthCheck | 1 | CT01 |
+| CreateToken | 5 | CT02 |
+| GetBookingIds | 9 | CT07 |
+| GetBooking | 2 | CT16 |
+| CreateBooking | 27 | CT18 |
+| UpdateBooking | 8 | CT45 |
+| PartialUpdateBooking | 10 | CT53 |
+| DeleteBooking | 6 | CT63 |
 
-O [catálogo de cobertura](docs/cobertura.md) reúne os títulos dos CTs, critérios, tags, testes de caracterização e divergências conhecidas.
+Critérios, endpoints, tags e divergências estão no [catálogo dos 68 cenários](docs/cobertura.md).
 
-## Como executar
+## Resultados e divergências conhecidas
 
-Pré-requisitos: **Python 3.12**, Git e acesso à internet. VS Code e RobotCode são recomendados para edição. As versões das dependências estão fixadas em [requirements.txt](requirements.txt).
+| Data e escopo | Resultado registrado |
+| --- | --- |
+| **13/10/2026 · CI histórica**, commit `ffce3bf` | Smoke: 8 aprovados. Suíte completa: **52 aprovados e 16 falhas** |
+| **26/12/2026 · etapa de segurança, local**, entregue em `5e90417` | Dry-run: 68 cenários validados estruturalmente; smoke: 8 aprovados; testes offline e gate aprovados |
 
-Na raiz do projeto, pelo PowerShell:
+Dry-run não executa os critérios funcionais. A suíte completa real não foi reexecutada na etapa de segurança. As 16 falhas históricas permanecem rastreáveis e ativas; smoke aprovado não comprova a correção de toda a API. A execução remota do workflow com o novo gate não foi conferida nesta revisão documental.
+
+Veja o [histórico e o alcance das evidências](docs/execucoes.md) e as [divergências por CT](docs/cobertura.md#divergências-observadas-na-ampliação). O badge indica o estado do workflow na `main`, sem substituir esses registros datados.
+
+## Guia rápido de execução segura
+
+Na raiz do projeto, com **Python 3.12** e Git instalados, use PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
 
-Execute o health check, selecione a tag `smoke` ou rode a suíte completa:
-
-```powershell
-# Apenas health check
-.\.venv\Scripts\python.exe -m robot --include health --outputdir results/health tests
-
-# Apenas pela tag smoke
-.\.venv\Scripts\python.exe -m robot --include smoke --outputdir results/smoke tests
-
-# Todos os testes
-.\.venv\Scripts\python.exe -m robot --outputdir results/full tests
-```
-
-Os comandos usam o Python do venv diretamente, sem precisar ativá-lo. Em Linux/macOS, crie o ambiente com `python3.12 -m venv .venv` e use `.venv/bin/python`.
-
-Abra `report.html` na pasta da execução para o resumo e `log.html` para investigar os detalhes. O `output.xml` permite processar os resultados automaticamente.
-
-## CI e resultados
-
-### Credenciais e evidências seguras
-
-`API_URL`, `API_USER` e `API_PASSWORD` são lidas do ambiente. Sem configuração,
-o projeto usa o RESTful Booker e seus dados públicos de demonstração: são dados
-de teste, não segredos reais. O arquivo [.env.example](.env.example) documenta os
-nomes; arquivos `.env` preenchidos são ignorados e não são carregados automaticamente.
-
-No CI, configure a variável `API_URL` e os secrets `API_USER` e `API_PASSWORD`.
-O cliente HTTP protege autenticação, tokens, cookies e Basic Auth, preservando
-status HTTP e falhas. Cada upload depende de uma verificação dos relatórios e
-do console; dados sensíveis ou evidências ausentes bloqueiam a publicação.
-
-```powershell
+# Proteção offline: não depende da API pública
 .\.venv\Scripts\python.exe -m unittest discover -s security_tests -v
+
+# Smoke e verificação dos relatórios, mesmo se os testes falharem
 .\.venv\Scripts\python.exe scripts/run_robot.py results/smoke --include smoke tests
 .\.venv\Scripts\python.exe scripts/check_artifacts.py results/smoke
 ```
 
-Consulte [configuração, decisões e limites da proteção](docs/guia-tecnico.md#proteção-de-credenciais-e-artefatos).
+Sem configuração, são usados a API pública e seus dados de demonstração, que são dados de teste. Para outro ambiente, configure `API_URL`, `API_USER` e `API_PASSWORD` conforme o [guia de segurança](docs/seguranca.md#configuração). `.env` não é carregado automaticamente; não versione arquivos preenchidos nem forneça segredos pela linha de comando.
 
-O [workflow API tests](.github/workflows/api-tests.yml) executa em pushes, pull requests e acionamento manual. Os dois jobs são independentes e publicam seus relatórios com retenção de 14 dias, inclusive após falhas funcionais, desde que a verificação de segurança seja aprovada.
+O wrapper captura o console e preserva o código de saída do Robot. O scanner tem resultado independente: **gate aprovado não transforma falhas funcionais em sucesso**. Compartilhe `report.html`, `log.html`, `output.xml` e `console.txt` somente após o gate; não publique os fingerprints. Para suíte completa, dry-run, Linux/macOS e análise dos resultados, consulte o [guia técnico](docs/guia-tecnico.md).
 
-**Última execução validada — 13/10/2026, commit `ffce3bf`:**
-
-| Job | Resultado | Artefato |
-| --- | --- | --- |
-| Smoke | Oito casos aprovados | `robot-smoke-reports` |
-| Suíte completa | 52 aprovados e 16 falhas conhecidas | `robot-full-reports` |
-
-[Consultar a execução e baixar os relatórios](https://github.com/deborahmancilha/robotframework-api-testing/actions/runs/38461637240).
-
-As falhas conhecidas permanecem ativas e reprovam a suíte completa e o workflow. Smoke aprovado confirma os caminhos básicos; não garante que toda a API esteja correta. O badge mostra o resultado agregado do workflow na `main`.
-
-Os [critérios e as divergências observadas](docs/cobertura.md#divergências-observadas-na-ampliação) distinguem o comportamento documentado, as expectativas adotadas pelo projeto e as caracterizações do serviço.
-
-## Organização
+## Estrutura e documentação
 
 ```text
-Projeto_outubro/
-├── .github/workflows/   # Integração contínua
-├── .vscode/            # Configuração do editor
-├── docs/               # Documentação detalhada
-├── resources/          # Keywords BDD, dados, HTTP e validações
-├── tests/              # Suítes por operação da API
-├── results/            # Relatórios locais, ignorados pelo Git
-├── README.md
-└── requirements.txt
+├── tests/           # 68 cenários de API
+├── resources/       # BDD, dados, HTTP e assertions
+├── libraries/       # Fronteira HTTP e sanitização
+├── security_tests/  # Verificações offline
+├── scripts/         # Execução e gate de artefatos
+├── .github/workflows/
+├── docs/            # Documentação aprofundada
+└── results/         # Evidências locais, ignoradas pelo Git
 ```
 
-O ambiente `.venv/` também existe localmente e é ignorado pelo Git. A arquitetura e as responsabilidades dos recursos estão no [guia técnico](docs/guia-tecnico.md#camadas-dos-recursos-de-reservas).
+| Documento | Conteúdo |
+| --- | --- |
+| [Guia técnico](docs/guia-tecnico.md) | Ambiente, comandos protegidos, relatórios e CI |
+| [Arquitetura e estratégia](docs/arquitetura.md) | Camadas, assertions, isolamento, decisões e próximos passos |
+| [Catálogo de cobertura](docs/cobertura.md) | Os 68 CTs, critérios, tags e divergências |
+| [Segurança](docs/seguranca.md) | Configuração, fronteira de proteção, testes, gate e limitações |
+| [Histórico de execuções](docs/execucoes.md) | Datas, escopo e rastreabilidade dos resultados |
 
-## Documentação
-
-- [Cobertura e critérios de teste](docs/cobertura.md): catálogo dos 68 CTs, classificação das tags e divergências.
-- [Guia técnico](docs/guia-tecnico.md): ambiente, arquitetura, exemplo BDD, comandos adicionais, CI e decisões de teste.
-
-## Referências
-
-- [Robot Framework — guia oficial](https://robotframework.org/robotframework/latest/RobotFrameworkUserGuide.html)
-- [RequestsLibrary — repositório oficial](https://github.com/MarketSquare/robotframework-requests)
-- [GitHub Actions — projetos Python](https://docs.github.com/en/actions/tutorials/build-and-test-code/python)
-- [ISTQB — CTFL Syllabus v4.0.1, seção 2.2.2: tipos de teste](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf)
+JSON Schema, OpenAPI e revisão da política de retries ficam para etapas futuras; não fazem parte da cobertura implementada.

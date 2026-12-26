@@ -1,6 +1,6 @@
 # Cobertura e critérios de teste
 
-[README](../README.md) · [Guia técnico](guia-tecnico.md)
+[README](../README.md) · [Execução](guia-tecnico.md) · [Arquitetura](arquitetura.md) · [Segurança](seguranca.md) · [Histórico](execucoes.md)
 
 Este documento reúne os 68 cenários, seus critérios, a classificação das tags e as divergências observadas. Execute os comandos a partir da raiz do projeto.
 
@@ -22,7 +22,7 @@ As oito suítes possuem **68 casos de teste**, organizados por operação. A num
 | Cenário | Endpoint | Verificações |
 | --- | --- | --- |
 | **CT01 - API deve estar disponível** | `GET /ping` | Valida a disponibilidade da API Restful Booker. |
-| **CT02 - API deve criar um token com credenciais válidas** | `POST /auth` | Valida a criação de token com as credenciais públicas documentadas da API. |
+| **CT02 - API deve criar um token com credenciais válidas** | `POST /auth` | Valida a criação de token com credenciais válidas configuradas; por padrão, usa os dados públicos de demonstração. |
 | **CT03 - API deve negar token para usuário incorreto** | `POST /auth` | Valida o comportamento da API: HTTP 200, reason Bad credentials e ausência de token. |
 | **CT04 - API deve negar token para senha incorreta** | `POST /auth` | Valida o comportamento da API: HTTP 200, reason Bad credentials e ausência de token. |
 | **CT05 - API deve negar token sem o campo username** | `POST /auth` | Valida o comportamento da API: HTTP 200, reason Bad credentials e ausência de token. |
@@ -92,7 +92,7 @@ As oito suítes possuem **68 casos de teste**, organizados por operação. A num
 
 ### Critérios e dados de teste
 
-- **CreateToken:** usa as credenciais públicas `admin` e `password123`. Credenciais incorretas ou incompletas retornam HTTP 200 com `reason: Bad credentials`, conforme a implementação; os cenários negativos também verificam ausência de `token`.
+- **CreateToken:** usa `API_USER` e `API_PASSWORD`, com fallback para os dados públicos de demonstração. A [configuração de segurança](seguranca.md#configuração) descreve o ambiente, sem reproduzir credenciais neste catálogo. Credenciais incorretas ou incompletas retornam HTTP 200 com `reason: Bad credentials`, conforme a implementação; os cenários negativos também verificam ausência de `token`.
 - **GetBookingIds:** filtros por nome, sobrenome, `checkin` e `checkout`. Os testes de data criam três reservas com datas antes, exatamente no limite e depois do filtro, isoladas por nome UUID. Os critérios de direção e igualdade seguem a API Docs, que descreve data maior ou igual ao filtro. Divergências entre documentação e serviço são falhas de conformidade com a especificação, não alterações das expectativas para aprovar a suíte.
 - **GetBooking:** consulta uma reserva própria e verifica HTTP 404 após sua exclusão.
 - **CreateBooking:** campos obrigatórios ausentes, tipos incompatíveis, nomes vazios/espaços e ordem das datas, além de cenários válidos com preço zero, preço inteiro elevado e estadia no mesmo dia. O valor `2147483647` é um ponto de referência de teste, não um máximo de negócio documentado. Rejeitar datas invertidas é uma expectativa de domínio adotada pelo projeto; os demais limites não documentados são descritos como caracterização do comportamento.
@@ -125,13 +125,15 @@ A expectativa de 400/422 é uma decisão explícita deste projeto, não uma gara
 Para executar somente as oito caracterizações de erro interno:
 
 ```powershell
-.\.venv\Scripts\python.exe -m robot --include characterization --outputdir results/characterization tests/create_booking.robot
+.\.venv\Scripts\python.exe scripts/run_robot.py results/characterization --include characterization tests/create_booking.robot
+.\.venv\Scripts\python.exe scripts/check_artifacts.py results/characterization
 ```
 
 Para executar somente os testes funcionais negativos de validação da criação (CT21–CT33):
 
 ```powershell
-.\.venv\Scripts\python.exe -m robot --include validation --outputdir results/validation tests/create_booking.robot
+.\.venv\Scripts\python.exe scripts/run_robot.py results/validation --include validation tests/create_booking.robot
+.\.venv\Scripts\python.exe scripts/check_artifacts.py results/validation
 ```
 
 Nenhuma categoria é excluída automaticamente: a execução completa e o workflow continuam incluindo todos os casos. A tag `characterization` registra comportamentos observados específicos; `validation` identifica as expectativas de rejeição de entradas inválidas na criação. Esses critérios devem ter uma origem de requisito ou um critério de projeto documentado.
@@ -151,9 +153,9 @@ As tags são cumulativas: `negative`, `boundary`, `required` e `known_bug` conti
 
 ### Divergências observadas na ampliação
 
-A última execução local, registrada em `results/output.xml`, executou **68 casos: 52 aprovados, 16 reprovados e nenhum ignorado**, sem falhas de teardown. As **oito caracterizações CT37–CT44 passaram**. Os oito testes funcionais negativos correspondentes falham diante de HTTP 500, além das oito divergências já identificadas. A separação evidencia erros internos que antes eram aceitos pela assertion genérica; a aprovação da caracterização não elimina a falha de validação funcional.
+Esta seção preserva as divergências da ampliação da cobertura, associadas à referência histórica da suíte completa de **13/10/2026**. A rastreabilidade dos resultados locais e da CI está no [histórico de execuções](execucoes.md#13102026--referência-histórica-da-suíte-completa). As oito caracterizações CT37–CT44 registraram o HTTP 500 observado; os testes funcionais negativos correspondentes reprovam esse retorno. Aprovar uma caracterização não elimina a falha de validação funcional. A etapa de segurança não reexecutou a suíte completa funcional.
 
-Os casos abaixo possuem a tag `known_bug` para facilitar sua investigação. Essa tag **não ignora os testes nem transforma falhas em sucesso**. A suíte completa e o workflow continuam executando esses cenários; enquanto as divergências persistirem, o resultado será reprovado. O badge representa o commit publicado no GitHub, não as alterações ainda locais.
+Os casos abaixo possuem a tag `known_bug` para facilitar sua investigação. Essa tag **não ignora os testes nem transforma falhas em sucesso**. A suíte completa e o workflow continuam executando esses cenários; enquanto as divergências persistirem, o resultado será reprovado. O badge do README mostra o estado do workflow na `main`, sem substituir a evidência datada de cada execução.
 
 | CTs | Expectativa | Comportamento observado |
 | --- | --- | --- |
@@ -168,5 +170,8 @@ Os casos abaixo possuem a tag `known_bug` para facilitar sua investigação. Ess
 Para investigar somente esses cenários:
 
 ```powershell
-.\.venv\Scripts\python.exe -m robot --include known_bug --outputdir results/known-bugs tests
+.\.venv\Scripts\python.exe scripts/run_robot.py results/known-bugs --include known_bug tests
+.\.venv\Scripts\python.exe scripts/check_artifacts.py results/known-bugs
 ```
+
+O scanner deve ser executado mesmo quando a seleção funcional falhar. Seu resultado é independente do código de saída do Robot; consulte o [fluxo local protegido](guia-tecnico.md#fluxo-local-protegido) antes de compartilhar relatórios.
